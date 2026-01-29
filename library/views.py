@@ -1,10 +1,11 @@
 from rest_framework import viewsets, status
 from rest_framework.response import Response
 from .models import Author, Book, Member, Loan
-from .serializers import AuthorSerializer, BookSerializer, MemberSerializer, LoanSerializer
+from .serializers import AuthorSerializer, BookSerializer, MemberSerializer, LoanSerializer, ExerciseSerializer
 from rest_framework.decorators import action
 from django.utils import timezone
 from .tasks import send_loan_notification
+from datetime import timedelta
 
 class AuthorViewSet(viewsets.ModelViewSet):
     queryset = Author.objects.all()
@@ -13,6 +14,9 @@ class AuthorViewSet(viewsets.ModelViewSet):
 class BookViewSet(viewsets.ModelViewSet):
     queryset = Book.objects.all()
     serializer_class = BookSerializer
+    pagination_class = BookViewPagination
+    def get_queryset(self):
+        return Book.objects.select_related('author')
 
     @action(detail=True, methods=['post'])
     def loan(self, request, pk=None):
@@ -52,3 +56,21 @@ class MemberViewSet(viewsets.ModelViewSet):
 class LoanViewSet(viewsets.ModelViewSet):
     queryset = Loan.objects.all()
     serializer_class = LoanSerializer
+
+    @action(detail=True, methods=['post'])
+    def extend_due_date(self, request, pk=None):
+        loan = self.get_object()
+
+        # check if loan is overdue
+        if loan.is_loan_overdue:
+            return Response({'message': 'This loan is overdue.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        serializer = ExtendDueDateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        days = serializer.validated_data['additional_days']
+        loan.due_date += timedelta(days=days)
+        loan.save()
+
+        loan_data_response = LoanSerializer(loan).data
+        return Response(loan_data_response,status=status.HTTP_200_OK)

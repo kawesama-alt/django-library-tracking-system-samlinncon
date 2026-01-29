@@ -7,6 +7,7 @@ ENV PYTHONUNBUFFERED 1
 # Set work directory
 WORKDIR /code
 
+RUN apt-get update && apt-get install -y netcat-openbsd && rm -rf /var/lib/apt/lists/*
 # Install dependencies
 COPY requirements.txt /code/
 RUN pip install --upgrade pip

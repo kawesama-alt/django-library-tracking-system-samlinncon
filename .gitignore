@@ -101,3 +101,5 @@ dmypy.json
 *.bak
 *.tmp
 *.temp
+
+.env

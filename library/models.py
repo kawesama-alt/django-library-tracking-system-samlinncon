@@ -41,6 +41,17 @@ class Loan(models.Model):
     loan_date = models.DateField(auto_now_add=True)
     return_date = models.DateField(null=True, blank=True)
     is_returned = models.BooleanField(default=False)
+    due_date = models.DateFiled(null=True, blank=True)
 
     def __str__(self):
         return f"{self.book.title} loaned to {self.member.user.username}"
+
+    #helper method to add the 14 days to get the loan due date
+    def save(self, *args, **kwargs):
+        if not self.pk and self.loan_date:
+            self.due_date = self.loan_date + timedelta(14)
+        super().save(* args, **kwargs)
+
+    #check if loan is overdue
+    def is_loan_overdue(self):
+        return not self.is_returned and self.due_date < self.loan_date
